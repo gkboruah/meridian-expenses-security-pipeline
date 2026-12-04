@@ -23,6 +23,23 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Secret detection
+        uses: gitleaks/gitleaks-action@v2
+      - name: CodeQL analysis
+        uses: github/codeql-action/init@v3
+        with:
+          languages: javascript
+      - name: Build CodeQL database
+        uses: github/codeql-action/analyze@v3
+      - name: Semgrep scanning
+        run: |
+          pipx install semgrep
+          semgrep scan --config p/javascript \
+            --severity ERROR --error
+      - name: Dependency scanning
+        run: npx osv-scanner scan --lockfile=package-lock.json
+      - name: Generate SBOM
+        run: npx @cyclonedx/cyclonedx-npm --output-file sbom.json     
       - name: Seed test database
         run: npm run seed
       - name: Run custom security tests
