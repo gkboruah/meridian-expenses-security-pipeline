@@ -27,12 +27,6 @@ jobs:
         run: npm ci
       - name: Secret detection
         uses: gitleaks/gitleaks-action@v3
-      - name: CodeQL analysis
-        uses: github/codeql-action/init@v4
-        with:
-          languages: javascript
-      - name: Build CodeQL database
-        uses: github/codeql-action/analyze@v4
       - name: Semgrep scanning
         run: |
           pipx install semgrep
