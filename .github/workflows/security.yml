@@ -38,14 +38,7 @@ jobs:
       - name: Semgrep scanning
         run: |
           pipx install semgrep
-          semgrep scan \
-            --config p/javascript \
-            --config p/security-audit \
-            --severity ERROR \
-            --error \
-            --json \
-            --output semgrep-report.json \
-          .
+          semgrep scan --config p/javascript --config p/security-audit --severity ERROR --error --json --output semgrep-report.json .
 
       # Software Composition Analysis
       - name: Install OSV-Scanner
@@ -57,10 +50,9 @@ jobs:
 
       # Software Bill of Materials (SBOM)
       - name: Generate SBOM
-        run: |
-          npx --yes @cyclonedx/cyclonedx-npm@7.0.1 \
-        --output-file sbom.json
-        test -s sbom.json
+        run: npx --yes @cyclonedx/cyclonedx-npm@7.0.1 --output-file sbom.json
+      - name: Verify SBOM
+        run: test -s sbom.json
 
       # Custom Security Tests
       - name: Seed test database
@@ -73,12 +65,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-        name: security-reports
-        path: |
-        semgrep-report.json
-        sbom.json
-        if-no-files-found: warn
-        retention-days: 30
+          name: security-reports
+          path: |
+            semgrep-report.json
+            sbom.json
+          if-no-files-found: warn
+          retention-days: 30
     
     
     
