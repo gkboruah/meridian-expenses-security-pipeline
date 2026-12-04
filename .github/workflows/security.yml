@@ -10,6 +10,7 @@ permissions:
   contents: read
   actions: read
   security-events: write
+  pull-requests: read
 
 jobs:
   security:
@@ -33,6 +34,8 @@ jobs:
       # Secret Detection
       - name: Secret detection
         uses: gitleaks/gitleaks-action@v3
+        env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # Static Application Security Testing (SAST)
       - name: Semgrep scanning
