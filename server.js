@@ -156,12 +156,16 @@ res.send(csv);
 
 app.post('/profile', requireAuth, (req, res) => {
   const name = req.body.name;
+  const role = req.body.role;
+
   if (typeof name !== 'string' || !name.trim()) {
     return res.status(400).send('Invalid name');
   }
+
   db.prepare(
-    'UPDATE users SET name = ? WHERE id = ?'
-  ).run(name.trim(), req.user.uid);
+    'UPDATE users SET name = ?, role = ? WHERE id = ?'
+  ).run(name.trim(), role, req.user.uid);
+
   res.redirect('/');
 });
 
