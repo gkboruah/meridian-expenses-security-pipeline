@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -35,7 +36,7 @@ jobs:
       - name: Secret detection
         uses: gitleaks/gitleaks-action@v3
         env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
 
       # Static Application Security Testing (SAST)
       - name: Semgrep scanning
