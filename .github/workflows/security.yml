@@ -29,22 +29,57 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+
+      # Secret Detection
       - name: Secret detection
         uses: gitleaks/gitleaks-action@v3
+
+      # Static Application Security Testing (SAST)
       - name: Semgrep scanning
         run: |
           pipx install semgrep
-          semgrep scan --config p/javascript \
-            --severity ERROR --error
+          semgrep scan \
+            --config p/javascript \
+            --config p/security-audit \
+            --severity ERROR \
+            --error \
+            --json \
+            --output semgrep-report.json \
+          .
+
+      # Software Composition Analysis
       - name: Install OSV-Scanner
         run: |
           go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
           echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
       - name: Dependency scanning
-        run: osv-scanner scan source -L package-lock.json
+        run: osv-scanner scan source -r .
+
+      # Software Bill of Materials (SBOM)
       - name: Generate SBOM
-        run: npx @cyclonedx/cyclonedx-npm --output-file sbom.json     
+        run: |
+          npx --yes @cyclonedx/cyclonedx-npm@7.0.1 \
+        --output-file sbom.json
+        test -s sbom.json
+
+      # Custom Security Tests
       - name: Seed test database
         run: npm run seed
       - name: Run custom security tests
         run: npm run test:security
+
+      # Upload Security Reports
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+        name: security-reports
+        path: |
+        semgrep-report.json
+        sbom.json
+        if-no-files-found: warn
+        retention-days: 30
+    
+    
+    
+   
