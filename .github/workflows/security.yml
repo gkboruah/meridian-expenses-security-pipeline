@@ -36,8 +36,12 @@ jobs:
           pipx install semgrep
           semgrep scan --config p/javascript \
             --severity ERROR --error
+      - name: Install OSV-Scanner
+        run: |
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@latest
+          echo "$(go env GOPATH)/bin" >> $GITHUB_PATH
       - name: Dependency scanning
-        run: npx osv-scanner scan --lockfile=package-lock.json
+        run: osv-scanner scan source -L package-lock.json
       - name: Generate SBOM
         run: npx @cyclonedx/cyclonedx-npm --output-file sbom.json     
       - name: Seed test database
