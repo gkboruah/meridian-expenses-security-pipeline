@@ -19,7 +19,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Configure UTF-8 encoding
         run: |
           echo "LANG=C.UTF-8" >> $GITHUB_ENV
