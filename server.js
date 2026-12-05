@@ -39,6 +39,15 @@ function currentUser(req) {
   }
 }
 
+function requireAuth(req, res, next) {
+  const user = currentUser(req);
+  if (!user) {
+    return res.redirect('/login');
+  }
+  req.user = user;
+  next();
+}
+
 app.get('/', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.redirect('/login');
