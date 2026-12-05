@@ -62,8 +62,10 @@ jobs:
 
       # Custom Security Tests
       - name: Seed test database
+        if: always()
         run: npm run seed
       - name: Run custom security tests
+        if: always()
         run: npm run test:security
 
       # Upload Security Reports
