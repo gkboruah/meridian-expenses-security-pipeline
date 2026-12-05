@@ -98,11 +98,19 @@ app.get('/receipt', (req, res) => {
   res.sendFile(path.join(__dirname, 'receipts', req.query.f || ''));
 });
 
-app.get('/export', (req, res) => {
+app.get('/export', requireAuth, (req, res) => {
+  const { stringify } = require('csv-stringify/sync');
   const month = req.query.month || '2026-09';
-  const out = `/tmp/expenses-${month}.csv`;
-  exec(`sqlite3 ${path.join(__dirname, 'expenses.db')} '.mode csv' '.once ${out}' 'SELECT * FROM claims'`,
-    () => res.download(out));
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return res.status(400).send('Invalid month');
+  }
+  const rows = db.prepare(
+    'SELECT * FROM claims WHERE user_id = ?'
+  ).all(req.user.uid);
+  const csv = stringify(rows, { header: true });
+  res.type('text/csv');
+  res.attachment(`expenses-${month}.csv`);
+  res.send(csv);
 });
 
 app.post('/profile', requireAuth, (req, res) => {
