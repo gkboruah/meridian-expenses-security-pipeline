@@ -96,10 +96,14 @@ app.get('/export', (req, res) => {
     () => res.download(out));
 });
 
-app.post('/profile', (req, res) => {
-  const u = currentUser(req);
-  const fields = Object.keys(req.body).map((k) => `${k} = '${req.body[k]}'`).join(', ');
-  db.exec(`UPDATE users SET ${fields} WHERE id = ${u.uid}`);
+app.post('/profile', requireAuth, (req, res) => {
+  const name = req.body.name;
+  if (typeof name !== 'string' || !name.trim()) {
+    return res.status(400).send('Invalid name');
+  }
+  db.prepare(
+    'UPDATE users SET name = ? WHERE id = ?'
+  ).run(name.trim(), req.user.uid);
   res.redirect('/');
 });
 
