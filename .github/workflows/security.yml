@@ -5,11 +5,13 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
   security-events: write
+  pull-requests: read
 
 jobs:
   security:
@@ -17,7 +19,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Configure UTF-8 encoding
         run: |
           echo "LANG=C.UTF-8" >> $GITHUB_ENV
@@ -33,12 +37,18 @@ jobs:
       # Secret Detection
       - name: Secret detection
         uses: gitleaks/gitleaks-action@v3
+        env:
+              GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
 
       # Static Application Security Testing (SAST)
       - name: Semgrep scanning
         run: |
           pipx install semgrep
-          semgrep scan --config p/javascript --config p/security-audit --severity ERROR --error --json --output semgrep-report.json .
+          semgrep scan --config p/javascript --config p/security-audit --severity ERROR --error --json --output semgrep-report.json --verbose .
+      - name: Display Semgrep findings
+        if: always()
+        run: |
+          cat semgrep-report.json
 
       # Software Composition Analysis
       - name: Install OSV-Scanner
@@ -56,8 +66,10 @@ jobs:
 
       # Custom Security Tests
       - name: Seed test database
+        if: always()
         run: npm run seed
       - name: Run custom security tests
+        if: always()
         run: npm run test:security
 
       # Upload Security Reports

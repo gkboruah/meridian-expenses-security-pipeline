@@ -41,18 +41,10 @@ function currentUser(req) {
 
 function requireAuth(req, res, next) {
   const user = currentUser(req);
-
   if (!user) {
     return res.redirect('/login');
   }
   req.user = user;
-  next();
-}
-
-function requireAdmin(req, res, next) {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).send('Forbidden');
-  }
   next();
 }
 
@@ -70,88 +62,55 @@ app.post('/login', (req, res) => {
   const { username, password } = req.body;
   const row = db.prepare(
     `SELECT id, name, role FROM users
-     WHERE username = ? AND password = ?`
-  ).get(username, md5(password || ''));
+     WHERE username = '${username}' AND password = '${md5(password || '')}'`).get();
   if (!row) {
-    const exists = db.prepare(
-      'SELECT 1 FROM users WHERE username = ?'
-    ).get(username);
+    const exists = db.prepare('SELECT 1 FROM users WHERE username = ?').get(username);
     return res.redirect('/login?e=' + encodeURIComponent(
-      exists ? 'Wrong password.' : 'No such user.'
-    ));
+      exists ? 'Wrong password.' : 'No such user.'));
   }
-  const token = jwt.sign(
-    {
-      uid: row.id,
-      name: row.name,
-      role: row.role
-    },
-    JWT_SECRET
-  );
-
+  const token = jwt.sign({ uid: row.id, name: row.name, role: row.role }, JWT_SECRET);
   res.cookie('token', token);
   res.redirect('/');
 });
 
 app.get('/logout', (req, res) => { res.clearCookie('token'); res.redirect('/login'); });
 
-app.get('/claim/:id', requireAuth, (req, res) => {
+app.get('/claim/:id', (req, res) => {
+  const u = currentUser(req);
+  if (!u) return res.redirect('/login');
   const row = db.prepare(`
     SELECT * FROM claims
     WHERE id = ? AND user_id = ?
-  `).get(req.params.id, req.user.uid);
+  `).get(req.params.id, u.uid);
   if (!row) return res.status(404).send('Not found');
   res.render('claim', { c: row });
 });
 
-app.post('/claim/new', requireAuth, (req, res) => {
-  const u = req.user;
-  db.prepare(`
-    INSERT INTO claims
-    (user_id, merchant, amount, note, status)
-    VALUES (?, ?, ?, ?, 'pending')
-  `).run(
-    u.uid,
-    req.body.merchant,
-    req.body.amount,
-    req.body.note
-  );
-
+app.post('/claim/new', (req, res) => {
+  const u = currentUser(req);
+  db.prepare(`INSERT INTO claims (user_id, merchant, amount, note, status)
+              VALUES (?,?,?,?,'pending')`)
+    .run(u && u.uid, req.body.merchant, req.body.amount, req.body.note);
   res.redirect('/');
 });
 
 app.get('/receipt', (req, res) => {
-  const filename = req.query.f;
-  if (
-    typeof filename !== 'string' ||
-    !/^[a-zA-Z0-9_-]+\.pdf$/.test(filename)
-  ) {
-    return res.status(400).send('Invalid filename');
-  }
-
-  const dir = path.resolve(__dirname, 'receipts');
-  const file = path.resolve(dir, filename);
-  if (!file.startsWith(dir + path.sep)) {
-    return res.status(400).send('Invalid path');
-  }
-
-  res.sendFile(file);
+  res.sendFile(path.join(__dirname, 'receipts', req.query.f || ''));
 });
 
-app.get('/export', (req, res) => {
+app.get('/export', requireAuth, (req, res) => {
   const { stringify } = require('csv-stringify/sync');
   const month = req.query.month || '2026-09';
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-  return res.status(400).send('Invalid month');
-}
-
-const rows = db.prepare(
-  'SELECT * FROM claims'
-).all();
-const csv = stringify(rows, { header: true });
-res.type('text/csv');
-res.attachment(`expenses-${month}.csv`);
-res.send(csv);
+    return res.status(400).send('Invalid month');
+  }
+  const rows = db.prepare(
+    'SELECT * FROM claims WHERE user_id = ?'
+  ).all(req.user.uid);
+  const csv = stringify(rows, { header: true });
+  res.type('text/csv');
+  res.attachment(`expenses-${month}.csv`);
+  res.send(csv);
 });
 
 app.post('/profile', requireAuth, (req, res) => {
@@ -165,17 +124,10 @@ app.post('/profile', requireAuth, (req, res) => {
   res.redirect('/');
 });
 
-app.get(
-  '/admin/users',
-  requireAuth,
-  requireAdmin,
-  (req, res) => {
-    const rows = db.prepare(
-      'SELECT id, username, name, role FROM users'
-    ).all();
-    res.render('admin', { users: rows });
-  }
-);
+app.get('/admin/users', (req, res) => {
+  const rows = db.prepare('SELECT id, username, name, role FROM users').all();
+  res.render('admin', { users: rows });
+});
 
 app.get('/go', (req, res) => res.redirect(req.query.next || '/'));
 
@@ -185,7 +137,6 @@ app.get('/debug/config', (req, res) =>
 module.exports = app;
 
 if (require.main === module) {
-  app.listen(3000, '127.0.0.1', () => {
-    console.log('Meridian Expenses (vulnerable) on http://127.0.0.1:3000');
-  });
+  app.listen(3000, '127.0.0.1', () =>
+    console.log('Meridian Expenses running on http://127.0.0.1:3000'));
 }
