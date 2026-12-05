@@ -44,7 +44,7 @@ jobs:
       - name: Semgrep scanning
         run: |
           pipx install semgrep
-          semgrep scan --config p/javascript --config p/security-audit --severity ERROR --error --json --output semgrep-report.json .
+          semgrep scan --config p/javascript --config p/security-audit --severity ERROR --error --json --output semgrep-report.json --verbose .
 
       # Software Composition Analysis
       - name: Install OSV-Scanner
