@@ -45,6 +45,10 @@ jobs:
         run: |
           pipx install semgrep
           semgrep scan --config p/javascript --config p/security-audit --severity ERROR --error --json --output semgrep-report.json --verbose .
+      - name: Display Semgrep findings
+        if: always()
+        run: |
+          cat semgrep-report.json
 
       # Software Composition Analysis
       - name: Install OSV-Scanner
